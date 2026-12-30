@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using static System.Math;
 
 namespace FarSeas;
@@ -9,6 +10,12 @@ public sealed class Preset
 {
     public int Seed {get;set;}
     public int Size {get;set;}
+    public int? ContinentCount {get;set;}
+    public int? IslandCount {get;set;}
+    public int AverageOceanGap {get;set;}
+    internal Body[] Active;
+    internal (int next,double gap)[] Crossings;
+    internal double MeanGap => Active.Length < 2 ? 0 : Crossings.Average(r=>r.gap);
     public double ContinentScale {get;set;}
     public double IslandScale {get;set;}
     public double Ruggedness {get;set;}
@@ -22,15 +29,112 @@ public sealed class Preset
             Ruggedness >= 0 && Ruggedness <= 1.3 && BasinChance >= 0 && BasinChance <= 1)
             || Bodies == null || Bodies.Length == 0 || Bodies.Length > 100)
             throw new ArgumentException("Invalid Far Seas preset");
-        foreach (var b in Bodies) b.Prepare(this);
+        if (Bodies.Any(b=>b==null)) throw new ArgumentException("Empty body definition.");
+        var main=Bodies.Where(b=>!b.Island).ToArray();
+        var small=Bodies.Where(b=>b.Island).ToArray();
+        int c=ContinentCount??main.Length, i=IslandCount??small.Length;
+        if (c<1 || c>100 || i<0 || i>100-c || main.Length==0)
+            throw new ArgumentException("Choose at least one continent, zero or more islands and at most 100 total. Supply a mainland template.");
+        if (AverageOceanGap<0 || (AverageOceanGap>0 && c+i==1))
+            throw new ArgumentException("AverageOceanGap must be zero (automatic) or positive with at least two landmasses.");
+        Active=Enumerable.Range(0,c).Select(k=>k<main.Length?main[k].Copy():Extra(k,false))
+            .Concat(Enumerable.Range(0,i).Select(k=>k<small.Length?small[k].Copy():Extra(k,true))).ToArray();
+        if(Active.Select(b=>b.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Active.Length)
+            throw new ArgumentException("Give each active landmass a unique name.");
+        foreach(var b in Active) b.Prepare(this);
+        if (AverageOceanGap>0 || c>main.Length || i>small.Length) Arrange();
+        Crossings=Measure();
         if (Coast(0,0) < 5000) throw new ArgumentException("Move a continent over the spawn area.");
+    }
+
+    Body Extra(int index,bool island)
+    {
+        int key=Seed+(island?17011:29009);
+        double Pick(int salt)=>RandomAt(index,salt,key);
+        int width=(int)((island?64000:850000)*(.55+.65*Pick(1)));
+        return new Body { Island=island, Name=(island?"Island ":"Continent ")+(index+1),
+            Width=width, Length=(int)(width*(.55+.65*Pick(2))),
+            Tilt=(int)(180*Pick(3)), Shape=(int)(1000000*Pick(4)) };
+    }
+
+    // Place the first continent at spawn. Spread the rest by seeded farthest-point
+    // sampling, then adjust the spacing without changing relative directions.
+    void Arrange()
+    {
+        int n=Active.Length;
+        var x=new double[n]; var z=new double[n];
+        var nearest=Enumerable.Repeat(double.MaxValue,n).ToArray();
+        for(int i=1;i<n;i++){
+            double best=-1;
+            for(int j=0;j<512;j++){
+                double u=2*RandomAt(i,j,Seed+199)-1, v=2*RandomAt(i,j,Seed+271)-1;
+                double d=double.MaxValue;
+                for(int k=0;k<i;k++){
+                    double dx=u-x[k],dz=v-z[k];
+                    d=Min(d,dx*dx+dz*dz);
+                }
+                if(d>best){best=d;x[i]=u;z[i]=v;}
+            }
+            for(int k=0;k<i;k++){
+                double dx=x[i]-x[k],dz=z[i]-z[k],d=Sqrt(dx*dx+dz*dz);
+                nearest[i]=Min(nearest[i],d); nearest[k]=Min(nearest[k],d);
+            }
+        }
+        var radii=Active.Select(b=>b.Extent).ToArray();
+        // Keep disjoint enclosing circles. Only shrink a shape when necessary.
+        double maxSpread=Size/2.0-4096;
+        for(int i=1;i<n;i++){
+            double edge=Max(Abs(x[i]),Abs(z[i]));
+            maxSpread=Min(maxSpread,Max((Size/2.0-4096-radii[i])/edge,
+                (Size/2.0-4096)/(edge+.46*nearest[i])));
+        }
+        double Place(double spread){
+            for(int i=0;i<n;i++){
+                var b=Active[i];
+                b.X=(int)Round(x[i]*spread); b.Z=(int)Round(z[i]*spread);
+                b.Prepare(this,Min(1,.46*nearest[i]*spread/radii[i]));
+            }
+            return Measure().Average(r=>r.gap);
+        }
+        double high=maxSpread,low=0;
+        if(high<=0) throw new ArgumentException("World too small for automatic placement.");
+        double limit=Place(high);
+        if(AverageOceanGap==0)return;
+        if(AverageOceanGap>limit+1)
+            throw new ArgumentException($"AverageOceanGap exceeds the layout maximum of {(int)limit} blocks. Reduce the gap or increase Size.");
+        for(int j=0;j<20;j++){
+            double mid=(low+high)/2;
+            double gap=Place(mid);
+            if(Abs(gap-AverageOceanGap)<Max(5,AverageOceanGap*.0005))return;
+            if(gap<AverageOceanGap)low=mid;else high=mid;
+        }
+        if(Abs(Place(high)-AverageOceanGap)>Max(50,AverageOceanGap*.01))
+            throw new ArgumentException("Cannot fit the requested spacing. Try another AverageOceanGap.");
+    }
+
+    // Measure each pair along its center line, from the outermost sampled
+    // shoreline of one body to the other. Each body contributes one minimum.
+    (int next,double gap)[] Measure()
+    {
+        var result=Enumerable.Repeat((next:-1,gap:double.MaxValue),Active.Length).ToArray();
+        for(int i=0;i<Active.Length;i++)
+        for(int j=0;j<i;j++){
+            var a=Active[i]; var b=Active[j];
+            double dx=(double)b.X-a.X,dz=(double)b.Z-a.Z,d=Sqrt(dx*dx+dz*dz);
+            if(d==0)throw new ArgumentException("Coincident centers: "+a.Name+" and "+b.Name);
+            if(d-a.Extent-b.Extent>=Max(result[i].gap,result[j].gap))continue;
+            double gap=Max(0,d-a.Reach(dx/d,dz/d)-b.Reach(-dx/d,-dz/d));
+            if(gap<result[i].gap)result[i]=(j,gap);
+            if(gap<result[j].gap)result[j]=(i,gap);
+        }
+        return result;
     }
 
     // Positive inland. Far from shore only the sign of the result matters.
     public double Coast(double x, double z)
     {
         double d = -1e8;
-        foreach (var b in Bodies) d = Max(d, b.Shore(x,z));
+        foreach (var b in Active) d = Max(d, b.Shore(x,z));
         return d;
     }
 
@@ -85,31 +189,49 @@ public sealed class Body
     public bool Island {get;set;}
     double c,s,a,b,r,limit,phase,rough;
     int key;
-    public double Radius => limit;
+    internal double Extent {get;private set;}
+    internal Body Copy() => (Body)MemberwiseClone();
 
-    public void Prepare(Preset p)
+    public void Prepare(Preset p,double factor=1)
     {
         c=Cos(Tilt*PI/180); s=Sin(Tilt*PI/180);
-        double scale=(Island ? p.IslandScale : p.ContinentScale)/2;
+        double scale=factor*(Island ? p.IslandScale : p.ContinentScale)/2;
         a=Width*scale; b=Length*scale;
         r=Min(a,b); rough=p.Ruggedness; limit=Max(a,b)*2.1;
-        if (r<500 || string.IsNullOrWhiteSpace(Name)) throw new ArgumentException("Invalid body: "+Name);
+        if (r<500 || string.IsNullOrWhiteSpace(Name)) throw new ArgumentException("Invalid or too small landmass: "+Name+". Check scale and ocean spacing.");
+        Extent=limit;
         key=p.Seed+Shape*893;
         phase=Preset.RandomAt(Shape,9,key)*2*PI;
         if(Parts!=null){
             pieces=new Body[Parts.Length];
             for(int i=0;i<Parts.Length;i++){
                 var m=Parts[i];
+                if(m==null || m.Length!=6) throw new ArgumentException("Invalid Parts row in "+Name);
                 var sub=new Body {Name=Name,Island=Island,X=X+(int)Round(m[0]*scale*2),
                     Z=Z+(int)Round(m[1]*scale*2),Width=Abs(m[2]),Length=m[3],Tilt=m[4],Shape=m[5]};
-                sub.Prepare(p);
+                sub.Prepare(p,factor);
                 pieces[i]=sub;
+                double dx=sub.X-X,dz=sub.Z-Z;
+                if(m[2]>0)Extent=Max(Extent,Sqrt(dx*dx+dz*dz)+sub.Extent);
             }
         }
     }
 
+    internal double Reach(double dx,double dz)
+    {
+        double step=Extent/256;
+        double t=Extent;
+        for(int i=0;i<256 && Shore(X+dx*t,Z+dz*t)<=0;i++)t-=step;
+        for(int i=0;i<12;i++){
+            step/=2;
+            if(Shore(X+dx*(t+step),Z+dz*(t+step))>0)t+=step;
+        }
+        return t;
+    }
+
     public double Shore(double x, double z)
     {
+        if(Abs(x-X)>Extent || Abs(z-Z)>Extent)return -1e8;
         double d=Core(x,z);
         for(int i=0;i<pieces.Length;i++){
             double q=pieces[i].Core(x,z);

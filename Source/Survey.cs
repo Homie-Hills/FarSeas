@@ -18,7 +18,16 @@ static class Survey
     static byte[] grid;
     static int Pos(int x,int z) => (z+p.Size/2)/step*n+(x+p.Size/2)/step;
 
-    static void Main()
+    static int Main()
+    {
+        try { Run(); return 0; }
+        catch(Exception ex) {
+            Console.Error.WriteLine("Far Seas survey failed. "+ex.Message);
+            return 1;
+        }
+    }
+
+    static void Run()
     {
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Directory.SetCurrentDirectory(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"..")));
@@ -47,7 +56,7 @@ static class Survey
         var spans=new List<int>();
         var q=new Queue<int>();
         int mainland=0;
-        foreach (var b in p.Bodies) {
+        foreach (var b in p.Active) {
             if(Abs(b.X)>=p.Size/2 || Abs(b.Z)>=p.Size/2) throw new Exception("Outside world: "+b.Name);
             int start=Pos(b.X,b.Z);
             if(grid[start]!=1)throw new Exception("Check for merged or undersampled land: "+b.Name);
@@ -79,23 +88,12 @@ static class Survey
         double ocean=100.0*(1-(double)total/grid.Length), share=100.0*mainland/total;
         Console.WriteLine($"Ocean {ocean:F3}%  mainland share {share:F3}%  mean width {widths.Average():N0}  straight {spans.Average():N0}");
         var routes=new List<object>();
-        var big=p.Bodies.Where(b=>!b.Island).ToArray();
-        foreach(var b in big) {
-            double best=double.MaxValue;
-            Body near=null;
-            foreach(var a in big) {
-                if(a==b)continue;
-                double x=a.X-b.X,z=a.Z-b.Z,dist=Sqrt(x*x+z*z);
-                int run=0,gap=0;
-                for(double t=0;t<dist;t+=250) {
-                    if(p.Coast(b.X+t*x/dist,b.Z+t*z/dist)>0)run=0;
-                    else {run+=250;gap=Max(gap,run);}
-                }
-                if(gap<best){best=gap;near=a;}
-            }
-            Console.WriteLine($"{b.Name} to {near.Name} ocean leg {best:N0}");
-            routes.Add(new {from=b.Name,to=near.Name,gap=best});
+        for(int i=0;i<p.Active.Length;i++){
+            var (index,gap)=p.Crossings[i];
+            if(index<0) continue;
+            routes.Add(new {from=p.Active[i].Name,to=p.Active[index].Name,gap});
         }
+        Console.WriteLine($"Continents {widths.Count}, islands {p.Active.Length-widths.Count}, mean nearest ocean gap {p.MeanGap:N0} blocks");
         for(int x=0;x>-1000000;x-=100) if(p.Coast(x,0)<0){Console.WriteLine($"First ocean west at {x}");break;}
         int at=0;
         var basin=p.BasinAt(1792,768);
@@ -113,7 +111,7 @@ static class Survey
         });
         var inset=Render(local,1600,800,true);
         File.WriteAllBytes("Preview/Basin.png",inset);
-        string json=JsonSerializer.Serialize(new {p.Size,p.Seed,p.BasinChance,p.StarterBasin,step,sites,routes,ocean,share,mean=widths.Average(),straight=spans.Average()});
+        string json=JsonSerializer.Serialize(new {p.Size,p.Seed,p.BasinChance,p.StarterBasin,step,sites,routes,continents=widths.Count,islands=p.Active.Length-widths.Count,p.AverageOceanGap,p.MeanGap,ocean,share,mean=widths.Average(),straight=spans.Average()});
         File.WriteAllText("Preview/Survey.json",json);
         if(File.Exists("Source/Chart.template"))
             File.WriteAllText("Chart.html",File.ReadAllText("Source/Chart.template").Replace("@DATA@",json)

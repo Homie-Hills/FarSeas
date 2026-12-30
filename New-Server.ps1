@@ -14,7 +14,7 @@ if (!(Test-Path -LiteralPath $server) -or (Get-Item "$Game\Vintagestory.dll").Ve
 $Destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 if (Test-Path -LiteralPath $Destination) { throw "Choose an unused -Destination. Keeping $Destination intact." }
 $settings = Get-Content -LiteralPath "$PSScriptRoot\Server\World.json" -Raw | ConvertFrom-Json
-if (!(Test-Path -LiteralPath "$PSScriptRoot\Server\Mods\farseas_1.1.0.zip") -or !(Test-Path -LiteralPath "$PSScriptRoot\Preview\Survey.dll")) { throw 'Use the release kit or run Source\Build.ps1 first.' }
+if (!(Test-Path -LiteralPath "$PSScriptRoot\Server\Mods\farseas_1.2.0.zip") -or !(Test-Path -LiteralPath "$PSScriptRoot\Preview\Survey.dll")) { throw 'Use the release kit or run Source\Build.ps1 first.' }
 # Validate geography before asking the game to create its own default config.
 dotnet "$PSScriptRoot\Preview\Survey.dll"
 if ($LASTEXITCODE) { throw 'Preset validation failed.' }
@@ -38,7 +38,7 @@ foreach ($prop in $settings.WorldConfig.PSObject.Properties) {
 $cfg.WorldConfig.WorldName='Far Seas'
 $cfg.WorldConfig.SaveFileLocation=Join-Path $Destination 'Saves\FarSeas.vcdbs'
 foreach ($dir in 'Mods','ModConfig','Saves') { [void][IO.Directory]::CreateDirectory("$Destination\$dir") }
-Copy-Item -LiteralPath "$PSScriptRoot\Server\Mods\farseas_1.1.0.zip" -Destination "$Destination\Mods"
+Copy-Item -LiteralPath "$PSScriptRoot\Server\Mods\farseas_1.2.0.zip" -Destination "$Destination\Mods"
 Copy-Item -LiteralPath "$PSScriptRoot\Server\ModConfig\farseas.json" -Destination "$Destination\ModConfig"
 Write-ProfileJson $cfgPath $cfg
 $launch = '@echo off' + "`r`n" + 'cd /d "' + $Game + '"' + "`r`n" + '"'+ $server + '" --dataPath "%~dp0."' + "`r`n" + 'pause'

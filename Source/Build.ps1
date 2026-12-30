@@ -1,6 +1,7 @@
 param([string]$Game="$env:APPDATA\Vintagestory")
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
+$version=(Get-Content -LiteralPath "$PSScriptRoot\modinfo.json" -Raw | ConvertFrom-Json).version
 [void][IO.Directory]::CreateDirectory("$root\Server\Mods")
 if((Get-Item "$Game\Vintagestory.dll").VersionInfo.ProductVersion -ne '1.22.8'){throw 'Requires Vintage Story 1.22.8'}
 $csc=dotnet --list-sdks | ForEach-Object {
@@ -17,7 +18,7 @@ $tmp=Join-Path $root (".work\build-"+[guid]::NewGuid().ToString('N'))
 dotnet $csc /nologo /nostdlib /nowarn:1701 /target:library /optimize+ /deterministic "/out:$tmp\FarSeas.dll" $refs $modrefs "$PSScriptRoot\Geography.cs" "$PSScriptRoot\WorldGen.cs"
 if($LASTEXITCODE){ throw 'Server mod build failed' }
 Copy-Item -LiteralPath "$PSScriptRoot\modinfo.json" -Destination $tmp
-Compress-Archive -Path "$tmp\*" -DestinationPath "$root\Server\Mods\farseas_1.1.0.zip" -Force
+Compress-Archive -Path "$tmp\*" -DestinationPath "$root\Server\Mods\farseas_$version.zip" -Force
 if(Test-Path "$PSScriptRoot\Survey.cs"){
     dotnet $csc /nologo /nostdlib /target:exe /optimize+ /deterministic "/out:$root\Preview\Survey.dll" $refs "$PSScriptRoot\Geography.cs" "$PSScriptRoot\Survey.cs"
     if($LASTEXITCODE){throw 'Survey build failed'}

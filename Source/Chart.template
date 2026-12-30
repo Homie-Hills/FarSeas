@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Far Seas 1.1 • World chart</title>
+<title>Far Seas 1.2 • World chart</title>
 <style>
 *{box-sizing:border-box}body{background:#f6f3e9;color:#173c40;font:15px/1.5 system-ui,sans-serif;margin:0}main{width:min(1400px,95%);margin:auto;padding:20px 0 40px}
 header,nav,.row,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -17,7 +17,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 @media(max-width:850px){.layout{grid-template-columns:1fr;gap:5px}#view{max-height:none;min-height:0}h1{font-size:36px}.stats{grid-template-columns:repeat(2,1fr)}header small{font-size:10px}}
 </style>
 <main>
-<header><h1>Far Seas 1.1</h1><small id="meta"></small></header>
+<header><h1>Far Seas 1.2</h1><small id="meta"></small></header>
 <div class="layout"><section>
 <nav><div><button id="world">World</button> <button id="local">Starter basin</button></div>
 <div><button id="minus" aria-label="Zoom out">−</button> <button id="plus" aria-label="Zoom in">+</button> <button id="reset">Fit</button></div>
@@ -35,7 +35,7 @@ const data=@DATA@, $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLoc
 const sea=new Image(),lake=new Image(),can=$('canvas'),c=can.getContext('2d'),sites=data.sites;
 let inset=false,zoom=1,cx=0,cz=0,W,H,k,drag=null;
 $('meta').textContent='Vintage Story 1.22.8   /   Seed '+data.Seed+'   /   '+fmt(data.Size)+' × '+fmt(data.Size);
-const metrics=[[data.ocean.toFixed(1)+'%','ocean'],[data.share.toFixed(1)+'%','land on continents'],[fmt(data.mean),'mean width in blocks'],[fmt(data.straight),'mean straight span']];
+const metrics=[[data.continents+' / '+data.islands,'continents / islands'],[sites.length>1?fmt(data.MeanGap):'—','mean nearest gap (blocks)'],[data.ocean.toFixed(1)+'%','ocean'],[data.share.toFixed(1)+'%','land on continents'],[fmt(data.mean),'mean width in blocks'],[fmt(data.straight),'mean straight span']];
 for(const [v,t] of metrics)$('stats').innerHTML+='<div><b>'+v+'</b><span>'+t+'</span></div>';
 const pick=$('pick');
 pick.add(new Option('All landmasses','-1'));
@@ -47,16 +47,16 @@ function detail(){
  const b=sites[pick.value],d=$('details');
  $('bodyPanel').hidden=inset;
  if(inset){
- d.innerHTML='<h2>Hearth waters</h2><p>Two lakes joined by a winding freshwater channel, with a separate pond to the north. The center of the world is at the top left.</p><p>These channels have still water. Vanilla ponds and other local terrain can change the shoreline.</p>';
+ d.innerHTML='<h2>Starter waters</h2><p>Two lakes joined by a winding freshwater channel, with a separate pond to the north. The center of the world is at the top left.</p><p>These channels have still water. Vanilla ponds and other local terrain can change the shoreline.</p>';
  }else if(!b){
- d.innerHTML='<h2>'+data.routes.length+' continents</h2><p>Gold rings mark the '+ (sites.length-data.routes.length)+' named islands. The red dot marks the world center. Smaller islets may appear along the coasts.</p><p>Choose a continent to see its width, location and an estimated ocean crossing.</p>';
+ d.innerHTML='<h2>'+sites.length+' landmass'+(sites.length===1?'':'es')+'</h2><p>Gold rings mark islands. The red dot marks the world center. Smaller islets may appear along the coasts.</p><p>'+(data.AverageOceanGap?'Target mean ocean gap is '+fmt(data.AverageOceanGap)+' blocks. ':'')+'Choose a landmass to see its width and coordinates.</p>';
  }else{
  const route=data.routes.find(r=>r.from===b.Name);
  d.innerHTML='<h2></h2><p><b>'+fmt(b.width)+' × '+fmt(b.length)+'</b> blocks<br>Longest east–west land span <b>'+fmt(b.span)+'</b></p><p>Center X '+fmt(b.X)+' &nbsp; Z '+fmt(b.Z)+'<br>Absolute X '+fmt(b.X+data.Size/2)+' &nbsp; Z '+fmt(b.Z+data.Size/2)+'</p>';
  d.firstChild.textContent=b.Name;
- if(route){let p=document.createElement('p');p.textContent='Ocean leg toward '+route.to+' ≈ '+fmt(route.gap)+' blocks.';d.append(p)}
+ if(route){let p=document.createElement('p');p.textContent='Nearest crossing to '+route.to+' ≈ '+fmt(route.gap)+' blocks.';d.append(p)}
  }
- $('method').textContent=inset?'The diagram omits natural water and terrain. It samples the added basin every two blocks. Extra basins are attempted in '+(data.BasinChance*100).toFixed(0)+'% of eligible 8,192-block cells.':'The world view omits freshwater. It samples the ocean layer every '+fmt(data.step)+' blocks. Width measures west to east across connected land. Straight spans stay on one row. For each continent we compare lines to the other centers and show the smallest of their longest open-water legs. Colors trace coasts and do not indicate depth. Tiny islands and actual shores may differ.';
+ $('method').textContent=inset?'The diagram omits natural water and terrain. It samples the added basin every two blocks. Extra basins are attempted in '+(data.BasinChance*100).toFixed(0)+'% of eligible 8,192-block cells.':'The world view omits freshwater. It samples the ocean layer every '+fmt(data.step)+' blocks. Width measures west to east across connected land. Straight spans stay on one row. For each landmass we measure the shortest shore-to-shore gap along lines between centers. Continents and islands count equally. Colors trace coasts and do not indicate depth. Tiny islands and actual shores may differ.';
 }
 function draw(){
  const box=can.getBoundingClientRect(),ratio=window.devicePixelRatio||1;

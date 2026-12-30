@@ -1,6 +1,9 @@
 {
   "Seed": 715191,
   "Size": 6144000,
+  "ContinentCount": 7,
+  "IslandCount": 9,
+  "AverageOceanGap": 0,
   "ContinentScale": 0.8,
   "IslandScale": 1,
   "Ruggedness": 0.91,

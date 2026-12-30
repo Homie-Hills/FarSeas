@@ -19,7 +19,9 @@ public sealed class Coasts : ModSystem
             var maps=api.ModLoader.GetModSystem<GenMaps>();
             maps.oceanGen=new Ocean(p,api.WorldManager.RegionSize/maps.noiseSizeOcean);
             api.Logger.Notification("[Far Seas] Ocean layer active. Size {0}, seed {1}, {2} bodies, basin chance {3}",
-                p.Size,p.Seed,p.Bodies.Length,p.BasinChance);
+                p.Size,p.Seed,p.Active.Length,p.BasinChance);
+            api.Logger.Notification("[Far Seas] Continents {0}, islands {1}, mean nearest ocean gap {2:0} blocks",
+                Array.FindAll(p.Active,b=>!b.Island).Length,Array.FindAll(p.Active,b=>b.Island).Length,p.MeanGap);
         },"standard");
     }
 

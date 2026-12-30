@@ -1,6 +1,6 @@
 {
   "type":"code", "modid":"farseas", "name":"Far Seas",
-  "description":"Continents, outlying islands and scattered freshwater basins for the Far Seas world preset.",
-  "authors":["Far Seas"], "version":"1.1.0", "side":"server",
+  "description":"Configure continents, islands and average ocean crossings for a fresh Far Seas world.",
+  "authors":["Far Seas"], "version":"1.2.0", "side":"server",
   "requiredOnClient":false, "dependencies":{"game":"1.22.8"}
 }
