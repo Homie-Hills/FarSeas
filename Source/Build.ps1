@@ -1,0 +1,26 @@
+param([string]$Game="$env:APPDATA\Vintagestory")
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot
+[void][IO.Directory]::CreateDirectory("$root\Server\Mods")
+if((Get-Item "$Game\Vintagestory.dll").VersionInfo.ProductVersion -ne '1.22.8'){throw 'Requires Vintage Story 1.22.8'}
+$csc=dotnet --list-sdks | ForEach-Object {
+    if ($_ -match '^([0-9.]+) \[(.*)\]$') { Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll" }
+} | Select-Object -Last 1
+$rt=dotnet --list-runtimes | ForEach-Object {
+    if ($_ -match '^Microsoft.NETCore.App (10\.[0-9.]+) \[(.*)\]$') { Join-Path $Matches[2] $Matches[1] }
+} | Select-Object -Last 1
+if(!$rt -or !$csc){throw 'Install .NET 10 runtime and SDK 8 or later'}
+$refs=@(Get-ChildItem $rt -Filter 'System*.dll' | Where-Object Name -NotMatch '\.Native' | ForEach-Object { "/r:$($_.FullName)" })
+$modrefs='VintagestoryAPI.dll','Mods\VSEssentials.dll','Lib\Newtonsoft.Json.dll','Lib\protobuf-net.dll' | ForEach-Object { "/r:$Game\$_" }
+$tmp=Join-Path $root (".work\build-"+[guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($tmp)
+dotnet $csc /nologo /nostdlib /nowarn:1701 /target:library /optimize+ /deterministic "/out:$tmp\FarSeas.dll" $refs $modrefs "$PSScriptRoot\Geography.cs" "$PSScriptRoot\WorldGen.cs"
+if($LASTEXITCODE){ throw 'Server mod build failed' }
+Copy-Item -LiteralPath "$PSScriptRoot\modinfo.json" -Destination $tmp
+Compress-Archive -Path "$tmp\*" -DestinationPath "$root\Server\Mods\farseas_1.1.0.zip" -Force
+if(Test-Path "$PSScriptRoot\Survey.cs"){
+    dotnet $csc /nologo /nostdlib /target:exe /optimize+ /deterministic "/out:$root\Preview\Survey.dll" $refs "$PSScriptRoot\Geography.cs" "$PSScriptRoot\Survey.cs"
+    if($LASTEXITCODE){throw 'Survey build failed'}
+}
+dotnet "$root\Preview\Survey.dll"
+if($LASTEXITCODE){throw 'Survey failed'}

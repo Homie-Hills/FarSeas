@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Far Seas 1.1 • World chart</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f3e9;color:#173c40;font:15px/1.5 system-ui,sans-serif;margin:0}main{width:min(1400px,95%);margin:auto;padding:20px 0 40px}
+header,nav,.row,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #93a897;padding-bottom:12px;margin-bottom:18px}h1,h2,p{margin:0}h1{font:italic 44px Georgia;letter-spacing:-2px}h2{font:30px Georgia}small,label,button,select{font:600 12px/1.4 system-ui;letter-spacing:.04em}small{color:#4d6a63;text-transform:uppercase;letter-spacing:.13em}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,350px);gap:28px}nav{margin-bottom:10px}
+button,select{background:transparent;border:1px solid #99afa2;color:inherit;border-radius:5px;cursor:pointer;padding:8px 13px}
+button:hover,select:hover{background:#e0e8dd}button[aria-pressed=true]{background:#173c40;color:white;border-color:#173c40}
+#view{position:relative;overflow:hidden;aspect-ratio:1;max-height:calc(100vh - 235px);min-height:430px;background:#0d3b4b;margin:0 auto;max-width:100%;border-radius:4px}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#scale{position:absolute;bottom:12px;left:15px;text-align:center;background:#143b41d9;font-size:12px;color:#fff;padding:4px 8px;border-bottom:2px solid #fff;pointer-events:none}
+.legend{font-variant-numeric:tabular-nums;color:#405e59;font-size:13px;padding:10px 0}aside{padding-top:4px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;border-bottom:1px solid #acbbae;padding:10px 0 20px;margin-bottom:19px}.stats b{display:block;font:31px Georgia}.stats span{color:#527167;font-size:13px}p{margin:10px 0}select{font-size:15px;margin:8px 0;width:100%}
+#details{font-size:14px;min-height:159px}#details b{font-variant-numeric:tabular-nums}.note{color:#4d655f;font-size:13px;border-top:1px solid #acbbae;margin-top:10px;padding-top:12px}
+@media(max-width:850px){.layout{grid-template-columns:1fr;gap:5px}#view{max-height:none;min-height:0}h1{font-size:36px}.stats{grid-template-columns:repeat(2,1fr)}header small{font-size:10px}}
+</style>
+<main>
+<header><h1>Far Seas 1.1</h1><small id="meta"></small></header>
+<div class="layout"><section>
+<nav><div><button id="world">World</button> <button id="local">Starter basin</button></div>
+<div><button id="minus" aria-label="Zoom out">−</button> <button id="plus" aria-label="Zoom in">+</button> <button id="reset">Fit</button></div>
+<label><input id="marks" type="checkbox" checked> Labels</label></nav>
+<div id="view"><canvas id="canvas" aria-label="Interactive map with north at the top"></canvas><div id="scale"></div></div>
+<div class="legend"><span id="coords">Move over the map for X and Z</span><span>Drag to pan · Scroll to zoom</span></div>
+</section>
+<aside><small>World survey</small><div class="stats" id="stats"></div>
+<div id="bodyPanel"><label for="pick">Locate a continent or island</label><select id="pick"></select></div>
+<div id="details"></div>
+<div class="note" id="method"></div>
+</aside></div></main>
+<script>
+const data=@DATA@, $=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('en-US');
+const sea=new Image(),lake=new Image(),can=$('canvas'),c=can.getContext('2d'),sites=data.sites;
+let inset=false,zoom=1,cx=0,cz=0,W,H,k,drag=null;
+$('meta').textContent='Vintage Story 1.22.8   /   Seed '+data.Seed+'   /   '+fmt(data.Size)+' × '+fmt(data.Size);
+const metrics=[[data.ocean.toFixed(1)+'%','ocean'],[data.share.toFixed(1)+'%','land on continents'],[fmt(data.mean),'mean width in blocks'],[fmt(data.straight),'mean straight span']];
+for(const [v,t] of metrics)$('stats').innerHTML+='<div><b>'+v+'</b><span>'+t+'</span></div>';
+const pick=$('pick');
+pick.add(new Option('All landmasses','-1'));
+for(const island of [false,true]){
+ const g=document.createElement('optgroup');g.label=island?'Islands':'Continents';
+ sites.forEach((s,i)=>{if(s.Island===island)g.append(new Option(s.Name,i))});pick.append(g)
+}
+function detail(){
+ const b=sites[pick.value],d=$('details');
+ $('bodyPanel').hidden=inset;
+ if(inset){
+ d.innerHTML='<h2>Hearth waters</h2><p>Two lakes joined by a winding freshwater channel, with a separate pond to the north. The center of the world is at the top left.</p><p>These channels have still water. Vanilla ponds and other local terrain can change the shoreline.</p>';
+ }else if(!b){
+ d.innerHTML='<h2>'+data.routes.length+' continents</h2><p>Gold rings mark the '+ (sites.length-data.routes.length)+' named islands. The red dot marks the world center. Smaller islets may appear along the coasts.</p><p>Choose a continent to see its width, location and an estimated ocean crossing.</p>';
+ }else{
+ const route=data.routes.find(r=>r.from===b.Name);
+ d.innerHTML='<h2></h2><p><b>'+fmt(b.width)+' × '+fmt(b.length)+'</b> blocks<br>Longest east–west land span <b>'+fmt(b.span)+'</b></p><p>Center X '+fmt(b.X)+' &nbsp; Z '+fmt(b.Z)+'<br>Absolute X '+fmt(b.X+data.Size/2)+' &nbsp; Z '+fmt(b.Z+data.Size/2)+'</p>';
+ d.firstChild.textContent=b.Name;
+ if(route){let p=document.createElement('p');p.textContent='Ocean leg toward '+route.to+' ≈ '+fmt(route.gap)+' blocks.';d.append(p)}
+ }
+ $('method').textContent=inset?'The diagram omits natural water and terrain. It samples the added basin every two blocks. Extra basins are attempted in '+(data.BasinChance*100).toFixed(0)+'% of eligible 8,192-block cells.':'The world view omits freshwater. It samples the ocean layer every '+fmt(data.step)+' blocks. Width measures west to east across connected land. Straight spans stay on one row. For each continent we compare lines to the other centers and show the smallest of their longest open-water legs. Colors trace coasts and do not indicate depth. Tiny islands and actual shores may differ.';
+}
+function draw(){
+ const box=can.getBoundingClientRect(),ratio=window.devicePixelRatio||1;
+ W=box.width;H=box.height;can.width=W*ratio;can.height=H*ratio;c.scale(ratio,ratio);
+ const width=inset?3200:data.Size,height=inset?1600:data.Size;
+ k=Math.min(W/width,H/height)*zoom;
+ const x=u=>W/2+(u-cx)*k,y=v=>H/2+(v-cz)*k;
+ const img=inset?lake:sea;
+ if(!img.naturalWidth)return;
+ c.drawImage(img,x(inset?0:-width/2),y(inset?0:-height/2),width*k,height*k);
+ c.save();c.beginPath();c.rect(x(inset?0:-width/2),y(inset?0:-height/2),width*k,height*k);c.clip();
+ if(!inset){
+  c.strokeStyle='rgba(250,247,222,.11)';c.lineWidth=.8;
+  const g=zoom>4?128000:512000;
+  for(let a=0;a<width/2;a+=g)for(const i of a?[a,-a]:[0]){
+    c.beginPath();c.moveTo(x(i),0);c.lineTo(x(i),H);c.moveTo(0,y(i));c.lineTo(W,y(i));c.stroke()
+  }
+ }
+ function label(t,u,v,dark=false){
+ c.font='bold '+(W<540?11:14)+'px Georgia';c.textAlign='center';c.lineWidth=3;c.lineJoin='round';
+ c.strokeStyle=dark?'#e5e3bd':'#123d48';c.fillStyle=dark?'#173c40':'#fff2d7';
+ c.strokeText(t,u,v);c.fillText(t,u,v)
+ }
+ if($('marks').checked){
+ if(inset){
+   for(const [t,u,v] of [['Lake',2642,770],['Pool',812,775],['Pond',1422,350],['Stream',1850,985]])label(t,x(u),y(v))
+ }else{
+   for(const b of sites){
+    let u=x(b.X),v=y(b.Z);
+    if(b.Island){
+      c.beginPath();c.arc(u,v,4.5,0,Math.PI*2);c.lineWidth=1.2;c.strokeStyle='#ffdf94';c.stroke();
+      if(zoom>2.3||b===sites[pick.value])label(b.Name,u,v-11)
+    }else if(W>520||zoom>1.2)label(b.Name,u,v+4+(Math.abs(u-x(0))<42 && Math.abs(v-y(0))<16?13:0),true);
+   }
+   c.beginPath();c.arc(x(0),y(0),4,0,Math.PI*2);c.fillStyle='#b54426';c.fill();c.strokeStyle='white';c.stroke();
+   if(zoom>=2)label('Origin',x(0),y(0)-11)
+ }}
+ c.restore();
+ let len=1;for(let p=1;p<=1e7;p*=10)for(const a of [1,2,5])if(a*p*k<=W*.25)len=a*p;
+ $('scale').style.width=(len*k)+'px';$('scale').textContent=fmt(len)+' blocks';
+}
+function fit(local){
+ inset=local;zoom=1;cx=inset?1600:0;cz=inset?800:0;pick.value='-1';
+ $('view').style.aspectRatio=inset?'2 / 1':'1';$('view').style.minHeight=inset?'0':'';
+ $('world').setAttribute('aria-pressed',!inset);$('local').setAttribute('aria-pressed',inset);
+ $('coords').textContent='Coordinates relative to world center';
+ detail();draw()
+}
+function change(f,u=0,v=0){
+ const old=zoom;zoom=Math.min(inset?6:48,Math.max(1,zoom*f));
+ if(zoom===1){fit(inset);return}
+ cx+=u/k*(1-old/zoom);cz+=v/k*(1-old/zoom);draw()
+}
+pick.onchange=()=>{const b=sites[pick.value];if(!b)return fit(false);cx=b.X;cz=b.Z;zoom=Math.min(48,data.Size/Math.max(b.width,b.length)*.64);detail();draw()};
+$('world').onclick=()=>fit(false);$('local').onclick=()=>fit(true);$('local').disabled=!data.StarterBasin;
+$('reset').onclick=()=>fit(inset);$('marks').onchange=draw;$('plus').onclick=()=>change(1.6);$('minus').onclick=()=>change(1/1.6);
+can.onwheel=e=>{e.preventDefault();change(e.deltaY<0?1.3:1/1.3,e.offsetX-W/2,e.offsetY-H/2)};
+can.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cz];can.setPointerCapture(e.pointerId)};
+can.onlostpointercapture=()=>drag=null;
+can.onpointermove=e=>{
+ if(drag){cx=drag[2]+(drag[0]-e.clientX)/k;cz=drag[3]+(drag[1]-e.clientY)/k;draw()}
+ $('coords').textContent='X '+fmt(cx+(e.offsetX-W/2)/k)+'   ·   Z '+fmt(cz+(e.offsetY-H/2)/k)+'   (relative)'
+};
+sea.onload=lake.onload=draw;sea.src='data:image/png;base64,@MAP@';lake.src='data:image/png;base64,@LOCAL@';
+window.onresize=draw;fit(false)
+</script></html>

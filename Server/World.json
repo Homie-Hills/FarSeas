@@ -1,0 +1,24 @@
+{
+  "MapSizeX": 6144000,
+  "MapSizeY": 256,
+  "MapSizeZ": 6144000,
+  "WorldConfig": {
+    "Seed": "715191",
+    "PlayStyle": "surviveandbuild",
+    "PlayStyleLangCode": "preset-surviveandbuild",
+    "WorldType": "standard",
+    "MapSizeY": 256,
+    "WorldConfiguration": {
+      "worldWidth": "6144000",
+      "worldLength": "6144000",
+      "worldHeight": 256,
+      "worldClimate": "realistic",
+      "polarEquatorDistance": "1000000",
+      "startingClimate": "temperate",
+      "landformScale": "1.25",
+      "upheavelCommonness": "0.25",
+      "landcover": "1",
+      "oceanscale": "5"
+    }
+  }
+}
