@@ -1,0 +1,11 @@
+{
+  "Mode": "Continental",
+  "OceanFraction": 0.8,
+  "Grouping": 0.8,
+  "BasinWidth": 0.36,
+  "Seed": null,
+  "Size": 1024000,
+  "ContinentCount": 25,
+  "IslandCount": 60,
+  "AverageOceanGap": 0
+}

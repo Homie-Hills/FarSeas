@@ -1,0 +1,11 @@
+{
+  "type": "code",
+  "modid": "farseas",
+  "name": "Far Seas",
+  "description": "Seeded continental shelves and ocean basins for new worlds.",
+  "authors": ["Far Seas"],
+  "version": "1.3.0-dev.1",
+  "side": "server",
+  "requiredOnClient": false,
+  "dependencies": {"game":"1.22.8"}
+}

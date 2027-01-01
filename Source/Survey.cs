@@ -120,7 +120,7 @@ static class Survey
 
     // Indexed-colour PNG, with a distance tint for legibility. This is a
     // shoreline diagram. The colours do not represent elevation or depth.
-    static byte[] Render(byte[] a,int w,int h,bool local)
+    internal static byte[] Render(byte[] a,int w,int h,bool local)
     {
         var d=new byte[a.Length]; Array.Fill(d,(byte)250);
         for(int k=w+1;k<a.Length-w-1;k++) {
