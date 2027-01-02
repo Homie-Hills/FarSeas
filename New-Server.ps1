@@ -62,6 +62,18 @@ if ($LegacyLayout) {
     foreach($file in 'Overview.png','Survey.json','World.json'){
         Copy-Item -LiteralPath "$preview\$file" -Destination "$Destination\Preview"
     }
+    if(Test-Path -LiteralPath "$preview\Terrain.png"){
+        Copy-Item -LiteralPath "$preview\Terrain.png","$preview\Terrain.json" -Destination "$Destination\Preview"
+    }
+    if(Test-Path -LiteralPath "$preview\Biomes.png"){
+        Copy-Item -LiteralPath "$preview\Biomes.png","$preview\Biomes.json" -Destination "$Destination\Preview"
+        # Cylinder World uses startingClimate to select the spawn latitude.
+        if($CylinderWorldZip){
+            $cfg.WorldConfig.WorldConfiguration.startingClimate='temperate'
+            $world.WorldConfig.WorldConfiguration.startingClimate='temperate'
+            Write-ProfileJson "$Destination\Preview\World.json" $world
+        }
+    }
     if (Test-Path -LiteralPath "$preview\ModConfig\continental.json") {
         Copy-Item "$preview\Mods\farseas_*.zip" -Destination "$Destination\Mods"
         Copy-Item -LiteralPath "$preview\ModConfig\continental.json" -Destination "$Destination\ModConfig"

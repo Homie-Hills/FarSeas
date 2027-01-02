@@ -1,0 +1,24 @@
+rainforest|Lowland rainforest|Amazonas,-4,-65,6|Congo Basin,-1,22,6|Borneo,1,115,4
+dryforest|Tropical dry forest|Chiquitania,-17,-60,3|Western Madagascar,-19.7,44.9,1.7|Eastern Ghats,17.7,82,2.2
+pineoak|Tropical pine and oak forest|Sierra Madre Occidental,26,-107,3|Honduran highlands,14.7,-87.3,1.8|Pine Ridge Belize,16.95,-88.92,.8
+broadleaf|Temperate mixed forest|Appalachians,37,-82,3|Carpathians,47,25,2|Honshu,36.5,138,1.8
+conifer|Temperate conifer forest|Sierra Nevada,38,-120,2|Interior British Columbia,53,-122,3|European Alps,47.2,12,1.6
+taiga|Boreal forest|Central Siberia,62,99,4|Ontario,51,-88,4|Finnish Lapland,67,26,2.6
+savanna|Tropical savanna|Serengeti,-2.4,34.8,2|Cerrado,-14,-47,4|Northern Territory,-15,133,3
+prairie|Temperate grassland|Nebraska Sandhills,42,-101,3|Pampas,-36,-61,3|Hulunbuir,49,119,3
+floodplain|Flooded grassland|Pantanal,-17,-57,3|Okavango,-19.3,22.7,2|Sudd,8,31,3
+highmeadow|Montane grassland|Andean puna,-15,-70.5,2|Drakensberg,-29,29,1.7|Ethiopian highlands,10,39,2.5
+tundra|Tundra|Alaska North Slope,69.5,-151,2|Taymyr,72,99,3|Baffin Island,67.5,-70,2
+mediterranean|Mediterranean woodland|Andalusia,37.4,-5,2|Western Cape,-33.3,19.2,1.2|Central Chile,-34,-71,1.6
+desert|Hot desert|Sahara,24,13,6|Atacama,-23,-69.5,2|Central Australia,-24,133,5
+mangrove|Mangrove coast|Sundarbans,21.95,89.4,.9|Niger Delta,4.7,6.1,1|Northern Australia,-12.25,132.5,1.1
+colddesert|Cold desert|Gobi,43,104,4|Patagonian desert,-47,-69,3|Great Basin,39,-117,3
+icecap|Polar ice sheet|Greenland,73,-42,4|East Antarctica,-78,78,3|West Antarctica,-79,-110,2
+cloudforest|Montane cloud forest|Eastern Andes,-13.1,-71.4,1.1|Costa Rica,10.3,-84.8,.8|New Guinea,-5,142,1.8
+wetforest|Temperate rainforest|Olympic Peninsula,47.8,-123.8,1|Valdivian forest,-40,-72.4,1.4|Westland New Zealand,-43.3,170.3,1.1
+steppe|Dry steppe|Mongolian steppe,47,113,3|Kazakh steppe,50,67,4|Patagonia,-44,-70,2
+alpine|Alpine rock and ice|Himalaya,28,86.9,2|Karakoram,35.8,76.5,1.3|Southern Alps,-43.6,170.2,1
+bog|Peat bog|Hudson Bay Lowlands,53,-84,2|West Siberian bogs,58,78,3|Flow Country,58.35,-3.9,.5
+saltpan|Salt pan|Uyuni,-20.2,-67.6,.95|Etosha,-18.9,16.3,.9|Bonneville,40.8,-113.7,.6
+dunes|Dune sea|Rub al Khali,20,52,4|Namib,-24.6,15.3,1.4|Taklamakan,39,83,3
+thornscrub|Dry thorn scrub|Caatinga,-8,-40,3|Karoo,-31,22,3|Chihuahuan scrub,29,-104,3

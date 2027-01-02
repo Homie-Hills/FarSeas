@@ -8,10 +8,18 @@ namespace FarSeas;
 
 public sealed class ContinentalMod : ModSystem
 {
+    Landscape regions;
+    public Biome BiomeAt(int x,int z)=>regions?.Habitat(x,z).Type;
     public override bool ShouldLoad(EnumAppSide side)=>side==EnumAppSide.Server;
     public override double ExecuteOrder()=>.16;
     public override void StartServerSide(ICoreServerAPI api)
     {
+        api.ChatCommands.Create("fsbiome").WithDescription("Show the Far Seas terrestrial biome at your position.")
+            .RequiresPrivilege(Privilege.chat).RequiresPlayer().HandleWith(args=>{
+                var pos=args.Caller.Player.Entity.Pos;
+                var biome=BiomeAt((int)pos.X,(int)pos.Z);
+                return TextCommandResult.Success(biome==null?"No terrestrial biome here.":$"{biome.Name} (farseas:{biome.Code})");
+            });
         api.Event.InitWorldGenerator(()=>{
             var p=api.LoadModConfig<Continental>("continental.json");
             var wm=api.WorldManager;
@@ -24,6 +32,13 @@ public sealed class ContinentalMod : ModSystem
                 throw new InvalidOperationException("[Far Seas] The standard ocean generator is missing.");
             if(maps.oceanGen is not Shelves)
                 maps.oceanGen=new Shelves(p,maps.oceanGen,maps.requireLandAt,wm.RegionSize/maps.noiseSizeOcean);
+            if(p.Terrain?.RegionalBiomes==true){
+                if(p.Biomes==null)throw new InvalidOperationException("[Far Seas] Missing biome plan.");
+                p.Biomes.Validate();
+                regions=new Landscape(p);
+                api.Logger.Notification("[Far Seas] Registered {0} terrestrial biomes",BiomeCatalog.All.Count);
+            }
+            if(p.Terrain!=null)TerrainLayers.Install(api,maps,p);
             api.Logger.Notification("[Far Seas] Continental shelves active. Seed {0}, variant {1}, grouping {2}",p.Seed,p.Variant,p.Grouping);
         },"standard");
     }

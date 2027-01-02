@@ -1,11 +1,15 @@
 {
   "Mode": "Continental",
+  "Terrain": { "RegionalBiomes": true, "BiomeScale": 140000, "RangeScale": 232000, "Relief": 1.0 },
   "OceanFraction": 0.8,
   "Grouping": 0.8,
   "BasinWidth": 0.36,
   "Seed": null,
-  "Size": 1024000,
-  "ContinentCount": 25,
+  "Size": 2457600,
+  "MinimumMeanContinentWidth": 500000,
+  "ContinentCount": 8,
+  "ContinentCountTolerance": 2,
+  "MinimumContinentGap": 192000,
   "IslandCount": 60,
   "AverageOceanGap": 0
 }

@@ -4,8 +4,7 @@ using static System.Math;
 
 namespace FarSeas;
 
-// Shared by the offline survey and server. The only spatial inputs are
-// normalized world coordinates. There are no individual landmass definitions.
+// The offline survey and server evaluate the same field at normalized coordinates.
 public sealed class Continental
 {
     public int Seed {get;set;}
@@ -15,6 +14,25 @@ public sealed class Continental
     public double Threshold {get;set;}
     public double Detail {get;set;}
     public double Grouping {get;set;}
+    public bool WarpedMargins {get;set;}
+    public Shelf[] Shelves {get;set;}
+    public TerrainSettings Terrain {get;set;}
+    public BiomePlan Biomes {get;set;}
+    public sealed class Shelf
+    {
+        public double X {get;set;}
+        public double Z {get;set;}
+        // Coefficients of a rotated ellipse, including its scale.
+        public double XX {get;set;}
+        public double XZ {get;set;}
+        public double ZZ {get;set;}
+
+        public double DistanceSquared(double x,double z)
+        {
+            x-=X; z-=Z;
+            return XX*x*x+XZ*x*z+ZZ*z*z;
+        }
+    }
     int Key => unchecked(Seed*16807+Variant*196613);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -31,7 +49,7 @@ public sealed class Continental
         return w*w*(x+.41421356*y);
     }
 
-    static double Noise(double x,double y,int seed)
+    internal static double Noise(double x,double y,int seed)
     {
         const double g=.2113248654051871;
         double skew=(x+y)*.3660254037844386;
@@ -52,11 +70,24 @@ public sealed class Continental
         // scales. Long peninsulas share their neighbors' broad shelf.
         double u=x+.033*Noise(2.2*x+37,2.2*z+11,k)+.009*Noise(9*x,9*z,k+1);
         double v=z+.033*Noise(2.2*x,2.2*z,k+2)+.009*Noise(9*x,9*z,k+3);
-        double basin=Noise(1.8*u+14,1.8*v+17,k+4);
-        double h=(.2+1.54*Grouping)*basin-2.4*Grouping*Max(0,-basin-.10)-Threshold;
-        // Taper to deep ocean at the wrap and leave the spawn of polar ice
-        // to the game or Cylinder World.
-        h-=Pow(.038/edge,2.4);
+        double h;
+        if(Shelves!=null){
+            u=x+.75*(u-x); v=z+.75*(v-z);
+            double d=double.MaxValue;
+            foreach(var shelf in Shelves)d=Min(d,shelf.DistanceSquared(u,v));
+            // Keep raised ocean ridges low enough for scattered archipelagos.
+            double ridge=-1.53+.6*Noise(4*u,4*v,k+4);
+            h=Max(ridge,(1.52+.6*Grouping)*(1-Sqrt(d)))-Threshold;
+        } else {
+            double basin=Noise(1.8*u+14,1.8*v+17,k+4);
+            h=(.2+1.54*Grouping)*basin-2.4*Grouping*Max(0,-basin-.10)-Threshold;
+        }
+        if(Shelves!=null)h-=.22*(Margin(x,u)+Margin(z,v))+Pow(.018/edge,3);
+        else if(WarpedMargins){
+            // Follow the same bends as the shelves. Lower the crust gradually
+            // on each axis so two converging margins sink corners into ocean.
+            h-=Margin(x,u)+Margin(z,v);
+        } else h-=Pow(.038/edge,2.4); // Keep dev.1 profiles reproducible.
         double f=Frequency;
         u=u*f+7.1; v=v*f+3.4;
         double power=1.1-.35*Grouping;
@@ -68,6 +99,17 @@ public sealed class Continental
             f*=2.026;
         }
         return h;
+    }
+
+    static double Margin(double position,double warped)
+    {
+        // Amplify the shelf bends inland, fading the offset to zero at the
+        // boundary. The sixth power keeps the interior nearly level.
+        double d=2*position-1;
+        double offset=6*(warped-position)*(1-d*d);
+        double t=d+offset;
+        double t2=t*t;
+        return 3*t2*t2*t2;
     }
 
     // The vanilla ocean value displaces a narrow coastal belt. Keep deep

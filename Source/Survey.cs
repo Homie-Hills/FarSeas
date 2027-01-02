@@ -136,6 +136,14 @@ static class Survey
             int tint=d[k] switch {0=>0,<5=>1,<15=>2,<32=>3,<63=>4,<105=>5,<180=>6,_=>7};
             pixels[k+k/w+1]=(byte)((water?0:8)+tint);
         }
+        return Png(w,h,pixels,Convert.FromHexString(local ?
+            "267D8B287E8D1F73861B677A175C70155568134E62114C5EFAE6B9F8E4B3E9DBA9D9D6A8C7CDA3B8C8A2B0C4A1ABC09F":
+            "68B8B04C9E9D368786246F78205E6C195463154D5D124758F5DEACF9E6B9ECDEB0D9D8A7C9D1A3BCCBA2B4C7A2A8BF9C"));
+    }
+
+    // Each scanline starts with filter byte 0. Without a palette, use RGB.
+    internal static byte[] Png(int w,int h,byte[] pixels,byte[] palette=null)
+    {
         var png=new MemoryStream();
         png.Write(Convert.FromHexString("89504E470D0A1A0A"));
         byte[] Big(int x){byte[] b=new byte[4]; BinaryPrimitives.WriteInt32BigEndian(b,x);return b;}
@@ -148,10 +156,8 @@ static class Survey
             }
             png.Write(Big((int)~crc));
         }
-        Chunk("IHDR",Big(w).Concat(Big(h)).Concat(new byte[]{8,3,0,0,0}).ToArray());
-        Chunk("PLTE",Convert.FromHexString(local ?
-            "267D8B287E8D1F73861B677A175C70155568134E62114C5EFAE6B9F8E4B3E9DBA9D9D6A8C7CDA3B8C8A2B0C4A1ABC09F":
-            "68B8B04C9E9D368786246F78205E6C195463154D5D124758F5DEACF9E6B9ECDEB0D9D8A7C9D1A3BCCBA2B4C7A2A8BF9C"));
+        Chunk("IHDR",Big(w).Concat(Big(h)).Concat(new byte[]{8,(byte)(palette==null?2:3),0,0,0}).ToArray());
+        if(palette!=null)Chunk("PLTE",palette);
         var compressed=new MemoryStream();
         using(var stream=new ZLibStream(compressed,CompressionLevel.Fastest,true))stream.Write(pixels);
         Chunk("IDAT",compressed.ToArray());Chunk("IEND",Array.Empty<byte>());
